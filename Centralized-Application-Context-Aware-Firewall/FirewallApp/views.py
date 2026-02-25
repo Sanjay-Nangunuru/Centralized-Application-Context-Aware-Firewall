@@ -16,6 +16,82 @@ import itertools # Import itertools for efficient slicing
 
 global uname
 
+MISINFORMATION_CLASSIFIER = None
+FACT_CHECKER = None
+
+TRUSTED_KNOWLEDGE_BASE = [
+    "Vaccines are tested in clinical trials and are effective at reducing severe disease in most populations.",
+    "Climate change is primarily driven by human greenhouse gas emissions, especially carbon dioxide.",
+    "Elections are administered through official election commissions and results are audited through established legal processes.",
+    "Public health guidance should be validated through peer-reviewed studies and trusted health agencies.",
+    "AI-generated images and videos can be manipulated, so source verification is required before sharing claims.",
+]
+
+
+def load_misinformation_models():
+    from transformers import pipeline
+    global MISINFORMATION_CLASSIFIER
+    global FACT_CHECKER
+
+    if MISINFORMATION_CLASSIFIER is None:
+        MISINFORMATION_CLASSIFIER = pipeline(
+            "text-classification",
+            model="hamzab/roberta-fake-news-classification",
+            truncation=True,
+        )
+
+    if FACT_CHECKER is None:
+        FACT_CHECKER = pipeline(
+            "zero-shot-classification",
+            model="facebook/bart-large-mnli",
+            truncation=True,
+        )
+
+
+def score_claim_with_ai(user_text):
+    load_misinformation_models()
+    claim_output = MISINFORMATION_CLASSIFIER(user_text)[0]
+
+    evidence_scores = []
+    for evidence in TRUSTED_KNOWLEDGE_BASE:
+        nli_result = FACT_CHECKER(
+            user_text,
+            candidate_labels=["supported", "contradicted"],
+            hypothesis_template=f"This claim is related to this trusted evidence: {evidence}",
+            multi_label=False,
+        )
+        evidence_scores.append(
+            {
+                "evidence": evidence,
+                "label": nli_result["labels"][0],
+                "score": float(nli_result["scores"][0]),
+            }
+        )
+
+    evidence_scores.sort(key=lambda item: item["score"], reverse=True)
+    top_evidence = evidence_scores[:3]
+
+    misinformation_probability = 0.0
+    if claim_output["label"].lower() in ["fake", "label_1"]:
+        misinformation_probability = float(claim_output["score"])
+    else:
+        misinformation_probability = 1.0 - float(claim_output["score"])
+
+    risk = "Low"
+    if misinformation_probability >= 0.75:
+        risk = "High"
+    elif misinformation_probability >= 0.45:
+        risk = "Medium"
+
+    return {
+        "claim": user_text,
+        "model_label": claim_output["label"],
+        "model_confidence": round(float(claim_output["score"]) * 100, 2),
+        "misinformation_probability": round(misinformation_probability * 100, 2),
+        "risk": risk,
+        "evidence": top_evidence,
+    }
+
 def analyze_pcap(pcap_file, packet_limit=1000): # Added packet_limit parameter
     suspicious_packets = []
     # Manage asyncio event loop for each pyshark capture to prevent RuntimeError
@@ -192,6 +268,36 @@ def AnalyzeTraffic(request):
     if request.method == 'GET':
         return render(request, 'AnalyzeTraffic.html', {})
     return HttpResponse("This view only accepts GET requests.", status=405)
+
+
+def MisinformationTool(request):
+    if request.method == 'GET':
+        return render(request, 'MisinformationTool.html', {})
+    return HttpResponse("This view only accepts GET requests.", status=405)
+
+
+def MisinformationToolAction(request):
+    if request.method == 'POST':
+        claim = request.POST.get('claim', '').strip()
+        if len(claim) < 20:
+            context = {
+                'result': None,
+                'error': 'Please enter at least 20 characters so the AI models can evaluate enough context.'
+            }
+            return render(request, 'MisinformationTool.html', context)
+
+        try:
+            result = score_claim_with_ai(claim)
+            context = {'result': result, 'error': None}
+        except Exception as e:
+            context = {
+                'result': None,
+                'error': f'Unable to run AI inference right now: {e}. Please verify the model dependencies and internet access for first-time model download.'
+            }
+            traceback.print_exc()
+
+        return render(request, 'MisinformationTool.html', context)
+    return HttpResponse("This view only accepts POST requests.", status=405)
 
 def UserLogin(request):
     if request.method == 'GET':

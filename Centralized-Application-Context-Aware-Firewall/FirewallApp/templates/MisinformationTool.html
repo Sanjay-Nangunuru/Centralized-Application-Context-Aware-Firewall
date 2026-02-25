@@ -1,0 +1,99 @@
+{% load static %}
+<html>
+<head>
+<title>AI Misinformation Detection Tool</title>
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<link rel="stylesheet" type="text/css" href="{% static 'style.css' %}"/>
+<style>
+textarea {
+    width: 90%;
+    min-height: 130px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #bbb;
+}
+.result-box {
+    width: 90%;
+    margin: 15px auto;
+    text-align: left;
+    background: #f7f7f7;
+    border-radius: 8px;
+    padding: 16px;
+    border: 1px solid #d7d7d7;
+}
+.badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 12px;
+    color: white;
+    font-weight: bold;
+}
+.badge-low { background: #2e8b57; }
+.badge-medium { background: #f39c12; }
+.badge-high { background: #c0392b; }
+</style>
+</head>
+<body>
+<div id="wrapper">
+    <div id="header">
+        <div id="logo">
+            <center><font size="4" color="yellow">AI Powered Misinformation Combat Tool</font></center>
+        </div>
+    </div>
+    <div id="menu">
+        <ul><center>
+            <li><a href="{% url 'AnalyzeTraffic' %}">Analyze Network Traffic</a></li>
+            <li><a href="{% url 'MisinformationTool' %}">Misinformation Tool</a></li>
+            <li><a href="{% url 'index' %}">Logout</a></li>
+        </center></ul>
+        <br class="clearfix" />
+    </div>
+
+    <div id="splash">
+        <img class="pic" src="{% static 'images/investor.png' %}" width="870" height="230" alt="" />
+    </div>
+
+    <center>
+        <h2>AI Claim Verification Console</h2>
+        <form method="post" action="{% url 'MisinformationToolAction' %}">
+            {% csrf_token %}
+            <textarea name="claim" placeholder="Paste a social media claim, headline, or statement to verify..."></textarea><br/><br/>
+            <input type="submit" value="Run AI Misinformation Analysis" class="btn" />
+        </form>
+
+        {% if error %}
+        <div class="result-box" style="color:#c0392b;"><strong>{{ error }}</strong></div>
+        {% endif %}
+
+        {% if result %}
+        <div class="result-box">
+            <h3>Detection Summary</h3>
+            <p><strong>Claim:</strong> {{ result.claim }}</p>
+            <p><strong>Classifier Label:</strong> {{ result.model_label }}</p>
+            <p><strong>Model Confidence:</strong> {{ result.model_confidence }}%</p>
+            <p><strong>Misinformation Probability:</strong> {{ result.misinformation_probability }}%</p>
+            <p><strong>Risk:</strong>
+                {% if result.risk == 'High' %}
+                <span class="badge badge-high">High</span>
+                {% elif result.risk == 'Medium' %}
+                <span class="badge badge-medium">Medium</span>
+                {% else %}
+                <span class="badge badge-low">Low</span>
+                {% endif %}
+            </p>
+
+            <h3>Top Trusted-Evidence Match Results</h3>
+            <ol>
+                {% for item in result.evidence %}
+                <li>
+                    <strong>{{ item.label|title }}</strong> ({{ item.score|floatformat:3 }})<br/>
+                    {{ item.evidence }}
+                </li>
+                {% endfor %}
+            </ol>
+        </div>
+        {% endif %}
+    </center>
+</div>
+</body>
+</html>
