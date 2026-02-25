@@ -13,4 +13,6 @@ urlpatterns = [
     path("UserLoginAction", views.UserLoginAction, name="UserLoginAction"),
     path("AnalyzeTraffic.html", views.AnalyzeTraffic, name="AnalyzeTraffic"),
     path("AnalyzeTrafficAction", views.AnalyzeTrafficAction, name="AnalyzeTrafficAction"),
+    path("MisinformationTool.html", views.MisinformationTool, name="MisinformationTool"),
+    path("MisinformationToolAction", views.MisinformationToolAction, name="MisinformationToolAction"),
 ]
